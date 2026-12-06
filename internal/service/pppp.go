@@ -211,10 +211,17 @@ func (s *PPPPService) P2PCommand(ctx context.Context, subCmd protocol.P2PSubCmdT
 // pretending they are JSON API calls. The payload is sent verbatim as the
 // Xzyh frame's Data field; callers are responsible for whatever encoding
 // (if any) the target command expects.
+//
+// Unlike P2PCommand (used by SetLight/StartLive, which are only ever called
+// while a video/light session already implies an open connection),
+// SendRawP2PCommand is meant to be callable on demand — e.g. from a UI
+// button — with no connection necessarily already open. So it waits for a
+// connection the same way Upload does, rather than failing immediately if
+// one isn't already established.
 func (s *PPPPService) SendRawP2PCommand(ctx context.Context, cmd protocol.P2PCmdType, channel byte, payload []byte) error {
-	cli := s.currentClient()
-	if cli == nil {
-		return errors.New("ppppservice: no client")
+	cli, err := s.waitConnected(ctx)
+	if err != nil {
+		return err
 	}
 	ch, err := cli.Channel(0)
 	if err != nil {

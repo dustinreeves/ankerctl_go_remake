@@ -1,11 +1,13 @@
 package handler
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/django1982/ankerctl/internal/service"
 )
@@ -41,15 +43,24 @@ func TestPPPPExperimentalP2PReboot_ServiceTypeMismatch(t *testing.T) {
 }
 
 func TestPPPPExperimentalP2PReboot_NoConnectedClient(t *testing.T) {
-	// A real PPPPService registered but never started/connected: the
-	// SendRawP2PCommand call must fail with "no client", which the handler
-	// surfaces as a 502. This proves the handler is actually wired through
-	// to PPPPService.SendRawP2PCommand with the unconfirmed reboot command.
+	// A real PPPPService registered but never started/connected:
+	// SendRawP2PCommand waits for a connection (waitConnected) and, since
+	// one never arrives, fails either via the request's own short-lived
+	// context (ctx.Err(), as it does here) or waitConnected's own 10s
+	// timeout in production — either way the handler must surface it as a
+	// 502. This proves the handler is actually wired through to
+	// PPPPService.SendRawP2PCommand with the unconfirmed reboot command.
 	svcMgr := service.NewServiceManager()
 	svcMgr.Register(service.NewPPPPService(nil, 0))
 
 	h := &Handler{svc: svcMgr}
 	req := httptest.NewRequest(http.MethodPost, "/api/printer/experimental/p2p-reboot", nil)
+	// SendRawP2PCommand now waits for a connection (see waitConnected)
+	// instead of failing immediately, so bound the request context rather
+	// than let the handler block for the full 10s connection-wait deadline.
+	ctx, cancel := context.WithTimeout(req.Context(), 50*time.Millisecond)
+	defer cancel()
+	req = req.WithContext(ctx)
 	rr := httptest.NewRecorder()
 
 	h.PPPPExperimentalP2PReboot(rr, req)
@@ -63,7 +74,12 @@ func TestPPPPExperimentalP2PReboot_NoConnectedClient(t *testing.T) {
 		t.Fatalf("response is not valid JSON: %v — body: %s", err, rr.Body.String())
 	}
 	errMsg, _ := resp["error"].(string)
-	if !strings.Contains(errMsg, "no client") {
-		t.Fatalf("error = %q, want it to mention 'no client'", errMsg)
+	if errMsg == "" {
+		t.Fatal("expected a non-empty error message")
+	}
+	if !strings.Contains(errMsg, "no client") &&
+		!strings.Contains(errMsg, "context deadline exceeded") &&
+		!strings.Contains(errMsg, "connection timeout") {
+		t.Fatalf("error = %q, want it to indicate no connection was available", errMsg)
 	}
 }

@@ -216,7 +216,14 @@ func TestPPPPService_SendRawP2PCommandNoClient(t *testing.T) {
 		aabbHandlers: make(map[byte][]func(protocol.Aabb, []byte)),
 	}
 
-	err := svc.SendRawP2PCommand(context.Background(), protocol.P2PCmdHubRebootUnconfirmed, 0, nil)
+	// SendRawP2PCommand now waits for a connection (see waitConnected) rather
+	// than failing immediately when none is open yet, so bound the wait with
+	// a short-lived context instead of letting it hit waitConnected's full
+	// 10s deadline.
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+
+	err := svc.SendRawP2PCommand(ctx, protocol.P2PCmdHubRebootUnconfirmed, 0, nil)
 	if err == nil {
 		t.Fatal("expected error from SendRawP2PCommand with no client")
 	}
