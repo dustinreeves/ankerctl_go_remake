@@ -150,6 +150,41 @@ const (
 	P2PCmdVideoFrame         P2PCmdType = 0x0514
 	P2PCmdP2pJson            P2PCmdType = 0x06A4
 	P2PCmdP2pSendFile        P2PCmdType = 0x3A98
+
+	// P2PCmdHubRebootUnconfirmed is reused from eufy's P2P stack: a public
+	// Talos security report on eufy HomeBase 2 documents a command of this
+	// value, APP_CMD_HUB_REBOOT = 0x040A, in the P2PCmdType-equivalent enum
+	// of eufy's shared P2P SDK (which Anker's PPPP implementation for the
+	// M5/M5C is believed to derive from). This has NEVER been confirmed to
+	// do anything — or even to be recognized at all — on an AnkerMake
+	// M5/M5C. It may be a no-op (unrecognized by the printer's P2P
+	// transport layer), it may genuinely reboot something, or it may do
+	// something else entirely that nobody has observed.
+	//
+	// Namespace-collision note: this numeric value (0x040A) also appears in
+	// this codebase as mqtt/protocol.MqttCmdDeviceNameSet, but that is a
+	// SEPARATE enum (MqttMsgType) carried in the MQTT "commandType" JSON
+	// field over the MQTT broker transport, consumed by MqttQueue's
+	// handlePayload dispatch (internal/service/mqttqueue.go). P2PCmdType,
+	// by contrast, is the Xzyh.Cmd field of a PPPP UDP frame — the outer
+	// P2P/SDK-level frame-type discriminator (see packet.go's Xzyh struct),
+	// dispatched by drainXzyh/dispatchXzyh in internal/service/pppp.go,
+	// which route purely by channel number and never inspect Cmd at all on
+	// receive; Cmd is only ever consulted by the firmware side when WE send
+	// it. The known P2PCmdType values (0x03EB, 0x03EC, 0x0514, 0x06A4,
+	// 0x3A98) are sparse and non-sequential — consistent with AnkerMake
+	// only using a handful of command IDs out of a much larger shared
+	// eufy/P2P-SDK enum — whereas MqttMsgType's command IDs are dense and
+	// sequential (0x03E8..0x0BB8), consistent with being Anker's own,
+	// independently assigned, printer-specific command space. These are
+	// dispatched by different firmware subsystems (P2P transport/SDK layer
+	// vs. MQTT application layer), so sending 0x040A over PPPP is very
+	// unlikely to be reinterpreted as "set device name" by the printer.
+	// That said, this conclusion is based on reading THIS codebase's Go
+	// mirror of the protocol, not Anker's actual firmware, so it remains an
+	// inference, not a guarantee — treat any observed effect (or lack of
+	// one) as new information, not confirmation of this theory.
+	P2PCmdHubRebootUnconfirmed P2PCmdType = 0x040A
 )
 
 // P2PSubCmdType is used for API commands inside XZYH payloads.

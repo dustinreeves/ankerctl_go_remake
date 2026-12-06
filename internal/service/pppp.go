@@ -204,6 +204,37 @@ func (s *PPPPService) P2PCommand(ctx context.Context, subCmd protocol.P2PSubCmdT
 	return err
 }
 
+// SendRawP2PCommand sends an arbitrary raw payload on the given Xzyh Cmd
+// value, bypassing the P2pJson wrapping that P2PCommand uses. This exists
+// to let experimental/unconfirmed PPPP command IDs (see
+// protocol.P2PCmdHubRebootUnconfirmed) be sent and observed without
+// pretending they are JSON API calls. The payload is sent verbatim as the
+// Xzyh frame's Data field; callers are responsible for whatever encoding
+// (if any) the target command expects.
+func (s *PPPPService) SendRawP2PCommand(ctx context.Context, cmd protocol.P2PCmdType, channel byte, payload []byte) error {
+	cli := s.currentClient()
+	if cli == nil {
+		return errors.New("ppppservice: no client")
+	}
+	ch, err := cli.Channel(0)
+	if err != nil {
+		return err
+	}
+
+	x := protocol.Xzyh{
+		Cmd:  cmd,
+		Chan: channel,
+		Data: payload,
+	}
+	xb, err := x.MarshalBinary()
+	if err != nil {
+		return err
+	}
+
+	_, _, err = ch.Write(xb, false)
+	return err
+}
+
 // StartLive starts the video stream from the printer.
 func (s *PPPPService) StartLive(ctx context.Context, mode int) error {
 	// mode is currently ignored by the start_live call in Python, but used in SetVideoMode

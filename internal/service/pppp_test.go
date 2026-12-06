@@ -147,6 +147,98 @@ func TestPPPPService_P2PCommandUsesPythonShape(t *testing.T) {
 	}
 }
 
+func TestPPPPService_SendRawP2PCommand(t *testing.T) {
+	tests := []struct {
+		name    string
+		cmd     protocol.P2PCmdType
+		channel byte
+		payload []byte
+	}{
+		{
+			name:    "hub reboot unconfirmed, empty payload",
+			cmd:     protocol.P2PCmdHubRebootUnconfirmed,
+			channel: 0,
+			payload: nil,
+		},
+		{
+			name:    "arbitrary cmd with payload and nonzero channel",
+			cmd:     protocol.P2PCmdType(0x1234),
+			channel: 2,
+			payload: []byte("hello"),
+		},
+	}
+	for _, tt := range tests {
+		tt := tt
+		t.Run(tt.name, func(t *testing.T) {
+			fake := newFakePPPPConn()
+			svc := &PPPPService{
+				BaseWorker:   NewBaseWorker("ppppservice"),
+				log:          slog.Default(),
+				client:       fake,
+				handlers:     make(map[byte][]func([]byte)),
+				aabbHandlers: make(map[byte][]func(protocol.Aabb, []byte)),
+			}
+
+			if err := svc.SendRawP2PCommand(context.Background(), tt.cmd, tt.channel, tt.payload); err != nil {
+				t.Fatalf("SendRawP2PCommand: %v", err)
+			}
+
+			ch, err := fake.Channel(0)
+			if err != nil {
+				t.Fatalf("Channel(0): %v", err)
+			}
+			drws := ch.Poll(time.Now())
+			if len(drws) == 0 {
+				t.Fatal("expected at least one DRW packet")
+			}
+			x, err := protocol.ParseXzyh(drws[0].Data)
+			if err != nil {
+				t.Fatalf("ParseXzyh: %v", err)
+			}
+			if x.Cmd != tt.cmd {
+				t.Fatalf("Cmd = %#x, want %#x", x.Cmd, tt.cmd)
+			}
+			if x.Chan != tt.channel {
+				t.Fatalf("Chan = %d, want %d", x.Chan, tt.channel)
+			}
+			if string(x.Data) != string(tt.payload) {
+				t.Fatalf("Data = %q, want %q", x.Data, tt.payload)
+			}
+		})
+	}
+}
+
+func TestPPPPService_SendRawP2PCommandNoClient(t *testing.T) {
+	svc := &PPPPService{
+		BaseWorker:   NewBaseWorker("ppppservice"),
+		log:          slog.Default(),
+		handlers:     make(map[byte][]func([]byte)),
+		aabbHandlers: make(map[byte][]func(protocol.Aabb, []byte)),
+	}
+
+	err := svc.SendRawP2PCommand(context.Background(), protocol.P2PCmdHubRebootUnconfirmed, 0, nil)
+	if err == nil {
+		t.Fatal("expected error from SendRawP2PCommand with no client")
+	}
+}
+
+func TestPPPPService_SendRawP2PCommandChannelError(t *testing.T) {
+	fake := newFakePPPPConn()
+	fake.channelErr = errors.New("channel gone")
+	svc := &PPPPService{
+		BaseWorker:   NewBaseWorker("ppppservice"),
+		log:          slog.Default(),
+		client:       fake,
+		handlers:     make(map[byte][]func([]byte)),
+		aabbHandlers: make(map[byte][]func(protocol.Aabb, []byte)),
+	}
+
+	err := svc.SendRawP2PCommand(context.Background(), protocol.P2PCmdHubRebootUnconfirmed, 0, nil)
+	if err == nil {
+		t.Fatal("expected error from SendRawP2PCommand when Channel() fails")
+	}
+}
+
 func TestProbePPPPWithFactoryConnected(t *testing.T) {
 	fake := newFakePPPPConn()
 	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
