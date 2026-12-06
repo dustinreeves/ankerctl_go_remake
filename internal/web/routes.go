@@ -95,6 +95,10 @@ func (s *Server) registerRoutes() {
 	r.Post("/api/printer/z-offset/nudge", h.ZOffsetNudge)
 	r.Post("/api/printer/z-offset/refresh", h.ZOffsetRefresh)
 
+	// Experimental / unconfirmed printer commands — see handler doc comments
+	// for caveats before wiring up a UI button to these.
+	r.Post("/api/printer/experimental/p2p-reboot", h.PPPPExperimentalP2PReboot)
+
 	// Upload
 	r.Post("/api/files/local", h.SlicerUpload)
 	r.Post("/api/files/local/cancel", h.SlicerUploadCancel)
