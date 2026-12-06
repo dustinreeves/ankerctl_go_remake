@@ -462,6 +462,48 @@
                             </div>
                         </div>
 
+                        <!-- Advanced / Experimental (collapsed by default — not for normal operation) -->
+                        <div class="card border-warning mt-3">
+                            <div class="card-header">
+                                <button class="btn btn-link text-decoration-none p-0 fw-semibold text-warning-emphasis"
+                                    type="button"
+                                    data-bs-toggle="collapse"
+                                    data-bs-target="#advanced-experimental-body"
+                                    aria-expanded="false"
+                                    aria-controls="advanced-experimental-body">
+                                    <i class="bi bi-exclamation-triangle"></i> Advanced / Experimental
+                                </button>
+                            </div>
+                            <div class="collapse" id="advanced-experimental-body">
+                                <div class="card-body">
+                                    <p class="text-muted small">
+                                        These controls send unconfirmed or low-level protocol commands straight to
+                                        the printer. They are not part of normal operation — use only if you know
+                                        what you're doing and are not mid-print.
+                                    </p>
+                                    <div class="card border-secondary">
+                                        <div class="card-header small fw-semibold">
+                                            <i class="bi bi-flask"></i> Test P2P Reboot Command (unconfirmed)
+                                        </div>
+                                        <div class="card-body">
+                                            <p class="small mb-2">
+                                                Sends PPPP command <code>0x040A</code>, reused from eufy's P2P stack
+                                                (eufy HomeBase 2's <code>APP_CMD_HUB_REBOOT</code> per a public
+                                                security report). This has <strong>never been confirmed to do
+                                                anything</strong> on an AnkerMake M5/M5C &mdash; it may be a no-op,
+                                                it may reboot something, or it may do something else entirely.
+                                            </p>
+                                            <button id="p2p-reboot-btn" type="button" class="btn btn-outline-danger btn-sm">
+                                                <i class="bi bi-exclamation-triangle"></i>
+                                                &#9888; Experimental: Test P2P Reboot (UNCONFIRMED &mdash; may do nothing, may reboot printer, may do something else)
+                                            </button>
+                                            <div id="p2p-reboot-status" class="small mt-2"></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
                     </div>
 
                     <!-- ===== NOTIFICATIONS TAB ===== -->

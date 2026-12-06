@@ -1667,6 +1667,44 @@ $(function () {
     });
 
     /**
+     * Advanced / Experimental: Test P2P Reboot (UNCONFIRMED)
+     */
+    $("#p2p-reboot-btn").on("click", async function () {
+        if (
+            !confirm(
+                "This sends an UNCONFIRMED, untested PPPP command (reused from eufy's camera P2P " +
+                    "stack) to the printer.\n\n" +
+                    "Nobody has verified what it does on an AnkerMake M5/M5C. It may do nothing, " +
+                    "it may reboot something, or it may do something else entirely.\n\n" +
+                    "Do not use this while a print is active. Continue anyway?"
+            )
+        ) {
+            return;
+        }
+        const btn = $(this);
+        const statusEl = document.getElementById("p2p-reboot-status");
+        btn.prop("disabled", true);
+        if (statusEl) statusEl.textContent = "Sending...";
+        try {
+            const resp = await fetch("/api/printer/experimental/p2p-reboot", { method: "POST" });
+            const data = await resp.json().catch(() => ({}));
+            if (resp.ok) {
+                flash_message("P2P reboot command sent (0x040A). Watch the printer to see if anything happens.", "info");
+                if (statusEl) statusEl.textContent = "Command sent — effect (if any) is unconfirmed.";
+            } else {
+                const msg = data.error ? data.error : `HTTP ${resp.status}`;
+                flash_message(`P2P reboot command failed: ${msg}`, "danger");
+                if (statusEl) statusEl.textContent = `Failed: ${msg}`;
+            }
+        } catch (err) {
+            flash_message(`P2P reboot command failed: ${err}`, "danger");
+            if (statusEl) statusEl.textContent = `Failed: ${err}`;
+        } finally {
+            btn.prop("disabled", false);
+        }
+    });
+
+    /**
      * Z-Offset Control
      */
     async function loadZOffset() {
